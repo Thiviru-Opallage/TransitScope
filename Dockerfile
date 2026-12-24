@@ -17,6 +17,7 @@ RUN useradd --system --create-home --uid 10001 transitscope \
     && chown -R transitscope:transitscope /app/data
 COPY .streamlit/ .streamlit/
 COPY ui/ ui/
+COPY models/kepler-pilot.pt models/kepler-pilot.pt
 COPY app.py ./
 
 USER transitscope

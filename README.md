@@ -4,6 +4,8 @@ TransitScope is a Python workbench for finding and vetting transit-like signals 
 
 A model classification can help prioritize follow-up. Scientific confirmation requires independent evidence and expert vetting.
 
+The included Kepler pilot model was evaluated on 16 held-out signals from 15 stars. It achieved **0.824 F1**, **0.938 ROC-AUC**, and **0.947 PR-AUC**. See the [pilot benchmark](docs/benchmark.md) for the comparison, test predictions, source snapshot, and model limitations.
+
 ## Run the workbench
 
 Use Python 3.11–3.13. The simulated example opens offline and is labeled in the interface. Enter a Kepler Input Catalog ID such as **11446443** to request long-cadence photometry and KOI ephemerides from the archives.
@@ -36,7 +38,7 @@ The preparation command samples up to 120 eligible signals per labeled class in 
 
 For batch preparation, `--transport mirror --workers 6` retrieves the same Kepler products through [MAST’s public cloud mirror](https://registry.opendata.aws/mast-kepler/). The workbench uses the MAST portal by default. Set `TRANSITSCOPE_MAST_TRANSPORT=mirror` to select the mirror for the app.
 
-The model trainer saves a PyTorch checkpoint, learning history, host partition assignments, held-out predictions, comparison plots, and a JSON metrics report. The workbench loads `artifacts/checkpoint.pt` by default. Use `TRANSITSCOPE_MODEL` to point to another checkpoint and `TRANSITSCOPE_CACHE` to configure the MAST cache location. Set `TRANSITSCOPE_MODEL` only to checkpoints from a trusted training run.
+The model trainer saves a PyTorch checkpoint, learning history, host partition assignments, held-out predictions, comparison plots, and a JSON metrics report. The workbench loads `artifacts/checkpoint.pt` when present and falls back to the bundled pilot. Use `TRANSITSCOPE_MODEL` to point to another checkpoint and `TRANSITSCOPE_CACHE` to configure the MAST cache location. Set `TRANSITSCOPE_MODEL` only to checkpoints from a trusted training run.
 
 See [Scientific methodology](docs/science.md) for units, label selection, evaluation design, and limits on interpreting results.
 

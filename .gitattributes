@@ -1,0 +1,2 @@
+models/kepler-pilot-koi.csv -text whitespace=cr-at-eol
+models/*.pt binary
