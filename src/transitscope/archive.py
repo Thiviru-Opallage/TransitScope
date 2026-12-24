@@ -134,6 +134,11 @@ def _portal_products(kic: int, cache_dir: Path):
     return curves
 
 
+def _numeric(values) -> np.ndarray:
+    data = np.asarray(getattr(values, "unmasked", values))
+    return np.where(getattr(values, "mask", False), np.nan, data)
+
+
 def download_kepler(kic: int, cache_dir: Path, transport: str = "portal") -> Photometry:
     cache_dir.mkdir(parents=True, exist_ok=True)
     if transport == "portal":
@@ -148,8 +153,8 @@ def download_kepler(kic: int, cache_dir: Path, transport: str = "portal") -> Pho
             raise ValueError(f"A Kepler product could not be read for KIC {kic}.")
         if int(curve.meta.get("KEPLERID", -1)) != kic:
             raise ValueError(f"MAST returned photometry for a different target than KIC {kic}.")
-        parts.append((curve.time.tdb.jd - 2454833.0, curve.flux.value,
-                      curve.flux_err.value, np.full(len(curve), int(curve.quarter))))
+        parts.append((_numeric(curve.time.tdb.jd) - 2454833.0, _numeric(curve.flux.value),
+                      _numeric(curve.flux_err.value), np.full(len(curve), int(curve.quarter))))
     if not parts:
         raise ValueError(f"No photometry could be read for KIC {kic}.")
     time, flux, error, quarter = (np.concatenate(items) for items in zip(*parts, strict=True))

@@ -1,9 +1,12 @@
 import json
+import pickle
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from astropy.utils.masked import Masked
 
-from transitscope.archive import LABELS, read_catalog
+from transitscope.archive import LABELS, download_kepler, read_catalog
 from transitscope.dataset import build_dataset
 from transitscope.demo import simulated_transit
 from transitscope.domain import Ephemeris, Photometry
@@ -22,6 +25,28 @@ def test_archive_keeps_candidates_and_converts_duration_hours():
     assert planet.ephemeris == Ephemeris(2.4, 0.125, 123.5)
     assert candidate.ephemeris.duration == pytest.approx(0.2)
     assert candidate.disposition not in LABELS
+
+
+def test_fits_arrays_are_plain_numpy_after_cache_serialization(tmp_path, monkeypatch):
+    class FitsCurve(SimpleNamespace):
+        def __len__(self):
+            return len(self.flux.value)
+
+    time = Masked(np.array([2454834.0, 2454835.0]), mask=[False, False])
+    flux = Masked(np.array([110.0, 120.0]), mask=[False, True])
+    errors = Masked(np.array([0.5, 0.7]), mask=[True, False])
+    curve = FitsCurve(
+        meta={"KEPLERID": 12}, quarter=4,
+        time=SimpleNamespace(tdb=SimpleNamespace(jd=time)),
+        flux=SimpleNamespace(value=flux), flux_err=SimpleNamespace(value=errors),
+    )
+    monkeypatch.setattr("transitscope.archive._portal_products", lambda kic, cache: [curve])
+    # Streamlit pickles archive results before serving them from its data cache.
+    raw = pickle.loads(pickle.dumps(download_kepler(12, tmp_path)))
+    assert all(type(values) is np.ndarray for values in (raw.time, raw.flux, raw.error))
+    np.testing.assert_allclose(raw.time, [1.0, 2.0])
+    np.testing.assert_allclose(raw.flux, [110.0, np.nan])
+    np.testing.assert_allclose(raw.error, [np.nan, 0.7])
 
 
 def test_detrending_preserves_dips_and_missing_cadences():
