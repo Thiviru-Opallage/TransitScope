@@ -27,14 +27,14 @@ streamlit run app.py
 ```sh
 transitscope catalog --output data/koi.csv
 transitscope mast 11446443
-transitscope prepare --catalog data/koi.csv --cache data/mast \
-  --output data/kepler.npz --per-class 120 --seed 42
-transitscope train --dataset data/kepler.npz --output artifacts \
-  --epochs 25 --batch-size 64 --folds 8 --seed 42 --tracking-uri sqlite:///mlflow.db
+transitscope prepare --catalog data/koi.csv --cache data/mast --output data/kepler.npz --per-class 120 --seed 42
+transitscope train --dataset data/kepler.npz --output artifacts --epochs 25 --batch-size 64 --folds 8 --seed 42 --tracking-uri sqlite:///mlflow.db
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
 The preparation command samples up to 120 eligible signals per labeled class in this example. Omit `--per-class` to attempt all eligible labeled signals. Full Kepler ingestion downloads many FITS files. Keep the frozen catalog snapshot and MAST cache to reproduce the inputs. By default, preparation stops on errors. `--allow-failures` records and skips failed signals so you can review the selection effect before training.
+
+For batch preparation, `--transport mirror --workers 6` retrieves the same Kepler products through [MAST’s public cloud mirror](https://registry.opendata.aws/mast-kepler/). The workbench uses the MAST portal by default. Set `TRANSITSCOPE_MAST_TRANSPORT=mirror` to select the mirror for the app.
 
 The model trainer saves a PyTorch checkpoint, learning history, host partition assignments, held-out predictions, comparison plots, and a JSON metrics report. The workbench loads `artifacts/checkpoint.pt` by default. Use `TRANSITSCOPE_MODEL` to point to another checkpoint and `TRANSITSCOPE_CACHE` to configure the MAST cache location. Set `TRANSITSCOPE_MODEL` only to checkpoints from a trusted training run.
 

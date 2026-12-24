@@ -20,6 +20,8 @@ def main() -> None:
     prepare.add_argument("--per-class", type=int)
     prepare.add_argument("--seed", type=int, default=42)
     prepare.add_argument("--allow-failures", action="store_true")
+    prepare.add_argument("--transport", choices=("portal", "mirror"), default="portal")
+    prepare.add_argument("--workers", type=int, default=1)
     fit = commands.add_parser("train", help="Train and evaluate by host group.")
     fit.add_argument("--dataset", type=Path, default=Path("data/kepler.npz"))
     fit.add_argument("--output", type=Path, default=Path("artifacts"))
@@ -49,7 +51,7 @@ def main() -> None:
         from transitscope.dataset import build_dataset
 
         report = build_dataset(args.catalog, args.output, args.cache, args.per_class,
-                               args.seed, args.allow_failures)
+                               args.seed, args.allow_failures, args.transport, args.workers)
         print(json.dumps(report, indent=2))
     elif args.command == "train":
         from transitscope.train import train

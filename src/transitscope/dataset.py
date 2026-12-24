@@ -3,6 +3,8 @@
 import hashlib
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from itertools import groupby
 from pathlib import Path
 
 import numpy as np
@@ -14,9 +16,12 @@ LOG = logging.getLogger(__name__)
 
 
 def build_dataset(catalog: Path, output: Path, cache: Path, per_class: int | None,
-                  seed: int, allow_failures: bool) -> dict:
+                  seed: int, allow_failures: bool, transport: str = "portal",
+                  workers: int = 1) -> dict:
     if per_class is not None and per_class < 1:
         raise ValueError("per_class must be positive.")
+    if workers < 1 or workers > 8 or (transport == "portal" and workers > 1):
+        raise ValueError("Use 1–8 workers with the mirror, or one worker with the MAST portal.")
     snapshot = catalog.read_bytes()
     catalog_signals = read_catalog(snapshot.decode("utf-8-sig"))
     rng = np.random.default_rng(seed)
@@ -30,32 +35,38 @@ def build_dataset(catalog: Path, output: Path, cache: Path, per_class: int | Non
         raise ValueError("No confirmed or false-positive signals with valid ephemerides were found.")
 
     global_views, local_views, labels, hosts, identifiers, failures = [], [], [], [], [], []
-    current_host = None
-    for row in sorted(signals, key=lambda r: (r.kic, r.koi)):
-        if row.kic != current_host:
-            current_host = row.kic
-            raw = None
-            download_error = None
-            try:
-                raw = download_kepler(row.kic, cache)
-            except Exception as error:
-                download_error = error
+    def prepare_host(job):
+        kic, rows = job
         try:
-            if download_error is not None:
-                raise download_error
-            global_view, local_view = fold_views(detrend(raw, row.ephemeris), row.ephemeris)
+            raw = download_kepler(kic, cache, transport)
         except Exception as error:
-            if not allow_failures:
-                raise RuntimeError(f"Could not prepare {row.koi} (KIC {row.kic})") from error
-            LOG.warning("Skipping %s (KIC %s): %s", row.koi, row.kic, error)
-            failures.append({"koi": row.koi, "kic": row.kic, "reason": str(error)})
-            continue
-        LOG.info("Prepared %s (KIC %s)", row.koi, row.kic)
-        global_views.append(global_view.channels)
-        local_views.append(local_view.channels)
-        labels.append(LABELS[row.disposition])
-        hosts.append(row.kic)
-        identifiers.append(row.koi)
+            return (), [(row, error) for row in rows]
+        prepared, skipped = [], []
+        for row in rows:
+            try:
+                global_view, local_view = fold_views(detrend(raw, row.ephemeris), row.ephemeris)
+                prepared.append((row, global_view.channels, local_view.channels))
+            except ValueError as error:
+                skipped.append((row, error))
+        return prepared, skipped
+
+    jobs = [(kic, list(rows)) for kic, rows in
+            groupby(sorted(signals, key=lambda row: (row.kic, row.koi)), key=lambda row: row.kic)]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(jobs), workers):
+            for prepared, skipped in pool.map(prepare_host, jobs[start:start + workers]):
+                for row, error in skipped:
+                    if not allow_failures:
+                        raise RuntimeError(f"Could not prepare {row.koi} (KIC {row.kic})") from error
+                    LOG.warning("Skipping %s (KIC %s): %s", row.koi, row.kic, error)
+                    failures.append({"koi": row.koi, "kic": row.kic, "reason": str(error)})
+                for row, global_view, local_view in prepared:
+                    LOG.info("Prepared %s (KIC %s)", row.koi, row.kic)
+                    global_views.append(global_view)
+                    local_views.append(local_view)
+                    labels.append(LABELS[row.disposition])
+                    hosts.append(row.kic)
+                    identifiers.append(row.koi)
     if len(set(labels)) < 2:
         raise ValueError("Dataset preparation requires usable samples from both labeled classes.")
 
@@ -64,6 +75,7 @@ def build_dataset(catalog: Path, output: Path, cache: Path, per_class: int | Non
         "catalog_sha256": hashlib.sha256(snapshot).hexdigest(),
         "seed": seed,
         "per_class": per_class,
+        "transport": transport,
         "attempted": len(signals),
         "failures": failures,
         "samples": len(labels),
