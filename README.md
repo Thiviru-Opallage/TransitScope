@@ -6,6 +6,8 @@ A model classification can help prioritize follow-up. Scientific confirmation re
 
 The included Kepler pilot model was evaluated on 16 held-out signals from 15 stars. It achieved **0.824 F1**, **0.938 ROC-AUC**, and **0.947 PR-AUC**. See the [pilot benchmark](docs/benchmark.md) for the comparison, test predictions, source snapshot, and model limitations.
 
+![TransitScope showing the folded Kepler-1 b light curve](docs/workbench.png)
+
 ## Run the workbench
 
 Use Python 3.11–3.13. The simulated example opens offline and is labeled in the interface. Enter a Kepler Input Catalog ID such as **11446443** to request long-cadence photometry and KOI ephemerides from the archives.
