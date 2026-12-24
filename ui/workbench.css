@@ -21,12 +21,26 @@
   min-height: 42px;
   padding-bottom: 15px;
 }
-.ts-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; }
+.ts-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
 .ts-mark {
   position: relative;
-  display: inline-block;
-  width: 20px;
-  height: 20px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+.ts-mark::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
   border: 1px solid var(--ts-amber);
   border-radius: 50%;
 }
@@ -35,8 +49,8 @@
   position: absolute;
   width: 6px;
   height: 6px;
-  top: 1px;
-  right: -2px;
+  top: 3px;
+  right: 3px;
   border-radius: 50%;
   background: var(--ts-amber);
 }
