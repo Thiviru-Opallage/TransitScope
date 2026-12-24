@@ -50,6 +50,24 @@ def get_model(path: Path, version: int):
     return load_checkpoint(path)
 
 
+def reset_target():
+    st.session_state.active_target = None
+    st.session_state.target_error = ""
+    st.session_state.pop("bls_result", None)
+    st.session_state.pop("target_id", None)
+
+
+def submit_target():
+    entered = st.session_state.target_id.strip()
+    match = re.fullmatch(r"(?:KIC\s*)?([0-9]{1,9})", entered, flags=re.IGNORECASE)
+    if not match or int(match[1]) == 0:
+        st.session_state.target_error = "Enter a valid KIC ID, such as 11446443."
+        return
+    st.session_state.active_target = int(match[1])
+    st.session_state.target_error = ""
+    st.session_state.pop("bls_result", None)
+
+
 def render_score(global_view, local_view, eph, real_catalog_target: bool):
     st.markdown("#### Model assessment")
     if not real_catalog_target:
@@ -115,27 +133,13 @@ with st.container(horizontal=True, horizontal_alignment="center"), st.container(
         st.session_state.setdefault("target_error", "")
         with st.form("target_form", border=False):
             with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
-                entered = st.text_input(
-                    "Kepler Input Catalog ID", placeholder="e.g. 11446443",
+                st.text_input(
+                    "Kepler Input Catalog ID", placeholder="e.g. 11446443", key="target_id",
                     help="Enter a numeric KIC identifier, with optional KIC prefix.",
                 )
-                submitted = st.form_submit_button("Load observations", type="primary")
-                show_example = st.session_state.active_target is not None and st.form_submit_button(
-                    "Open simulated example"
-                )
-        if show_example:
-            st.session_state.active_target = None
-            st.session_state.target_error = ""
-            st.session_state.pop("bls_result", None)
-            st.rerun()
-        elif submitted:
-            match = re.fullmatch(r"(?:KIC\s*)?([0-9]{1,9})", entered.strip(), flags=re.IGNORECASE)
-            if match and int(match[1]) > 0:
-                st.session_state.active_target = int(match[1])
-                st.session_state.target_error = ""
-                st.session_state.pop("bls_result", None)
-            else:
-                st.session_state.target_error = "Enter a valid KIC ID, such as 11446443."
+                st.form_submit_button("Load observations", type="primary", on_click=submit_target)
+                if st.session_state.active_target is not None:
+                    st.form_submit_button("Open simulated example", on_click=reset_target)
         if st.session_state.target_error:
             st.error(st.session_state.target_error)
         active = st.session_state.active_target
