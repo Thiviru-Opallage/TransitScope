@@ -137,6 +137,8 @@ def train(dataset: Path, output: Path, *, epochs: int = 25, batch_size: int = 64
                     intercept=float(platt.intercept_[0]), threshold=threshold,
                     preprocess_version=PREPROCESS_VERSION, bins=[GLOBAL_BINS, LOCAL_BINS],
                     dataset_sha256=dataset_hash,
+                    training_signals=len(training), calibration_signals=len(calibration),
+                    held_out_signals=len(test),
                 )
                 torch.save(checkpoint, output / "checkpoint.pt.tmp")
                 (output / "checkpoint.pt.tmp").replace(output / "checkpoint.pt")

@@ -8,7 +8,7 @@
   --ts-ease: cubic-bezier(.23, 1, .32, 1);
 }
 .stApp { color: var(--ts-ink); }
-[data-testid="stHeader"] { background: var(--ts-bg); }
+[data-testid="stHeader"] { display: none; }
 [data-testid="stMainBlockContainer"] { max-width: 1320px; padding-top: 2.4rem; }
 .ts-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 5px 0 15px; border-bottom: 1px solid var(--ts-line); font-size: .86rem; }
@@ -48,12 +48,23 @@
   font-variant-numeric: tabular-nums; }
 [data-testid="stMetricLabel"] { color: var(--ts-muted); }
 [data-testid="stPlotlyChart"] { min-height: 360px; border-radius: 10px; overflow: hidden; }
+.st-key-target_status { min-height: 54px; }
+.st-key-target_status [data-testid="stAlertContainer"] { padding: .5rem .65rem; }
+.st-key-bls_status { min-height: 48px; }
 .stButton button, .stFormSubmitButton button { min-height: 44px; cursor: pointer;
   transition: background-color 140ms var(--ts-ease), border-color 140ms var(--ts-ease),
     color 140ms var(--ts-ease), transform 120ms var(--ts-ease); }
+.stFormSubmitButton button[data-testid="stBaseButton-primaryFormSubmit"],
+.stFormSubmitButton button[data-testid="stBaseButton-primaryFormSubmit"] p {
+  color: #081710;
+  font-weight: 650;
+}
 .stButton button:active, .stFormSubmitButton button:active { transform: scale(.98); }
 .stButton button:focus-visible, .stFormSubmitButton button:focus-visible {
   outline: 2px solid var(--ts-mint); outline-offset: 3px; }
+@media (min-width: 641px) {
+  [data-testid="stColumn"]:has(.st-key-target_panel) { order: 2; }
+}
 @media (max-width: 860px) {
   .ts-orbit { right: -9%; opacity: .35; }
   .ts-hero-copy { max-width: 510px; }

@@ -17,6 +17,7 @@ from transitscope.search import search_transit
 ROOT = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("TRANSITSCOPE_CACHE", ROOT / "data" / "mast"))
 CHECKPOINT = Path(os.environ.get("TRANSITSCOPE_MODEL", ROOT / "artifacts" / "checkpoint.pt"))
+MAST_TRANSPORT = os.environ.get("TRANSITSCOPE_MAST_TRANSPORT", "portal")
 PLOT_CONFIG = {"displaylogo": False, "scrollZoom": False, "responsive": True}
 LOG = logging.getLogger(__name__)
 
@@ -26,8 +27,8 @@ st.html(f"<style>{(ROOT / 'ui/workbench.css').read_text(encoding='utf-8')}</styl
 
 
 @st.cache_data(ttl=3600, max_entries=24, show_spinner=False)
-def load_target(kic: int):
-    return download_kepler(kic, CACHE)
+def load_target(kic: int, transport: str):
+    return download_kepler(kic, CACHE, transport)
 
 
 @st.cache_data(ttl=3600, max_entries=100, show_spinner=False)
@@ -68,6 +69,10 @@ def render_score(global_view, local_view, eph, real_catalog_target: bool):
     st.metric(score, f"{probability:.1%}", help="Calibrated probability of the planet class.")
     st.caption(f"Planet-class threshold {threshold:.1%}. This is a model assessment for follow-up. "
                "Target contamination and observing conditions can affect confidence.")
+    if "calibration_signals" in checkpoint:
+        st.caption(f"Calibrated on {checkpoint['calibration_signals']} signals and evaluated on "
+                   f"{checkpoint['held_out_signals']} held-out signals. Confidence applies to "
+                   "the population represented in that study.")
     if st.toggle("Show Integrated Gradients", key="show_attribution"):
         _, credits = integrated_gradients(model, global_view.channels, local_view.channels)
         st.plotly_chart(charts.attribution(local_view.centers * eph.duration * 24, credits),
@@ -91,15 +96,15 @@ st.html("""
   </div>
 </section>
 """)
-main, controls = st.columns([2.25, 1], gap="medium", vertical_alignment="top")
+controls, main = st.columns([1, 2.25], gap="medium", vertical_alignment="top")
 
 with controls:
-    with st.container(border=True):
+    with st.container(border=True, key="target_panel"):
         st.markdown("### Target")
         st.session_state.setdefault("active_target", None)
         st.session_state.setdefault("target_error", "")
         with st.form("target_form", border=False):
-            entered = st.text_input("Kepler Input Catalog ID", placeholder="11446443",
+            entered = st.text_input("Kepler Input Catalog ID",
                                     help="Enter the numeric KIC identifier, with optional KIC prefix.")
             submitted = st.form_submit_button("Load observations", type="primary", width="stretch")
         if submitted:
@@ -110,16 +115,18 @@ with controls:
                 st.session_state.pop("bls_result", None)
             else:
                 st.session_state.target_error = "Enter a valid KIC ID, such as 11446443."
-        if st.session_state.target_error:
-            st.error(st.session_state.target_error)
+        with st.container(key="target_status"):
+            if st.session_state.target_error:
+                st.error(st.session_state.target_error)
+            else:
+                st.caption("Example target · KIC 11446443")
         if st.session_state.active_target is not None and st.button("Open simulated example"):
             st.session_state.active_target = None
             st.session_state.target_error = ""
             st.session_state.pop("bls_result", None)
             st.rerun()
         active = st.session_state.active_target
-    with st.container(border=True):
-        st.markdown("#### How to read the results")
+    with st.expander("How to read the results"):
         st.caption("Look for a repeated dip near phase zero. The highlighted band marks the "
                    "expected transit duration. A scientific confirmation requires independent "
                    "evidence and expert vetting.")
@@ -131,7 +138,7 @@ with main:
     else:
         with st.spinner(f"Loading Kepler photometry for KIC {active}…"):
             try:
-                raw = load_target(active)
+                raw = load_target(active, MAST_TRANSPORT)
             except Exception:
                 LOG.exception("MAST photometry retrieval failed for KIC %s", active)
                 st.error(f"Could not load photometry for KIC {active}. Check the ID or retry MAST.")
@@ -166,6 +173,7 @@ with main:
         default = 0 if ephemeris else 2
         selected_view = st.radio("Observation view", options, index=default, horizontal=True,
                                  label_visibility="collapsed", key=f"view-{active}")
+        chart_slot = st.empty()
         result = st.session_state.get("bls_result")
         folded_ephemeris = ephemeris or (result.ephemeris if result else None)
         global_view = local_view = None
@@ -196,13 +204,26 @@ with main:
                         st.session_state.bls_result = result
                     except ValueError as error:
                         st.error(str(error))
+            fold_bls = st.toggle("Show light curve folded at the BLS period",
+                                 key=f"bls-fold-{active}", disabled=result is None)
+            with st.container(key="bls_status"):
+                if result:
+                    st.caption(f"BLS peak · {result.ephemeris.period:.5f} days · "
+                               f"{result.events} covered events · depth S/N {result.depth_snr:.2f}")
+                else:
+                    st.caption("Showing detrended flux. Run a search to compute the BLS periodogram.")
             if result:
-                st.caption(f"BLS peak · {result.ephemeris.period:.5f} days · "
-                           f"{result.events} covered events · depth S/N {result.depth_snr:.2f}")
-                fig = charts.periodogram(result.periods, result.power, result.ephemeris.period)
+                if fold_bls:
+                    try:
+                        _, bls_view = fold_views(detrend(raw), result.ephemeris)
+                        fig = charts.folded(bls_view, result.ephemeris, local=True)
+                    except ValueError as error:
+                        st.warning(str(error))
+                        fig = charts.periodogram(result.periods, result.power, result.ephemeris.period)
+                else:
+                    fig = charts.periodogram(result.periods, result.power, result.ephemeris.period)
             else:
                 fig = charts.timeline(curve.time, curve.flux)
-                st.caption("Showing detrended photometry while the BLS search is ready to run.")
         elif global_view is not None:
             is_local = selected_view == "Transit close-up"
             fig = charts.folded(local_view if is_local else global_view, folded_ephemeris,
@@ -210,7 +231,7 @@ with main:
         else:
             fig = charts.timeline(curve.time, curve.flux)
             st.caption("Run BLS to obtain a folding ephemeris. Showing detrended photometry.")
-        st.plotly_chart(fig, config=PLOT_CONFIG, width="stretch")
+        chart_slot.plotly_chart(fig, config=PLOT_CONFIG, width="stretch")
         tiles = st.columns(3)
         tiles[0].metric("Orbital period", f"{folded_ephemeris.period:.4f} d" if folded_ephemeris else "—")
         tiles[1].metric("Transit duration",
