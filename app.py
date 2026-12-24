@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+from base64 import b64encode
 from pathlib import Path
 
 import numpy as np
@@ -82,66 +83,66 @@ def render_score(global_view, local_view, eph, real_catalog_target: bool):
     if st.toggle("Show Integrated Gradients", key="show_attribution"):
         _, credits = integrated_gradients(model, global_view.channels, local_view.channels)
         st.plotly_chart(charts.attribution(local_view.centers * eph.duration * 24, credits),
-                        config=PLOT_CONFIG, width="stretch")
+                        config=PLOT_CONFIG, theme=None, width="stretch")
         st.caption("Positive bars increase the raw planet score. Negative bars reduce it. "
                    "The reference is flat flux with the same observation gaps.")
 
 
 with st.container(horizontal=True, horizontal_alignment="center"), st.container(
-    key="workbench", width=1160
+    key="workbench", width=1320
 ):
     style = (ROOT / "ui/workbench.css").read_text(encoding="utf-8")
-    st.html(f"<style>{style}</style>" + """
-    <div class="ts-nav">
+    artwork = b64encode((ROOT / "ui/stellar-transit.webp").read_bytes()).decode("ascii")
+    st.html(f"""
+    <style>{style}</style>
+    <header class="ts-nav">
       <span class="ts-brand"><span class="ts-mark" aria-hidden="true"></span>TransitScope</span>
-      <span class="ts-nav-side">Kepler photometry workbench</span>
-    </div>
+      <span class="ts-nav-side">Kepler photometry</span>
+    </header>
     <section class="ts-hero" aria-labelledby="explorer-title">
-      <div class="ts-orbit" aria-hidden="true"><i class="ts-planet"></i><i class="ts-orbit-dot"></i></div>
+      <img class="ts-hero-art" src="data:image/webp;base64,{artwork}" alt=""
+           width="1536" height="1024" fetchpriority="high">
       <div class="ts-hero-copy">
-        <div class="ts-kicker">Kepler mission</div>
         <h1 id="explorer-title">Transit Explorer</h1>
-        <p>Look for recurring dips in starlight. Inspect Kepler observations, fold them by orbital
-        period, and assess whether a signal merits follow-up.</p>
+        <p>Explore Kepler light curves and look for the dips that reveal a passing planet.</p>
       </div>
+      <span class="ts-art-credit">Artist’s illustration</span>
     </section>
     """)
-    controls, main = st.columns([1, 2.25], gap="medium", vertical_alignment="top")
 
-    with controls:
-        with st.container(border=True, key="target_panel"):
-            st.markdown("### Target")
-            st.session_state.setdefault("active_target", None)
-            st.session_state.setdefault("target_error", "")
-            with st.form("target_form", border=False):
-                entered = st.text_input("Kepler Input Catalog ID",
-                                        help="Enter the numeric KIC identifier, with optional KIC prefix.")
-                submitted = st.form_submit_button("Load observations", type="primary", width="stretch")
-            if submitted:
-                match = re.fullmatch(r"(?:KIC\s*)?([0-9]{1,9})", entered.strip(), flags=re.IGNORECASE)
-                if match and int(match[1]) > 0:
-                    st.session_state.active_target = int(match[1])
-                    st.session_state.target_error = ""
-                    st.session_state.pop("bls_result", None)
-                else:
-                    st.session_state.target_error = "Enter a valid KIC ID, such as 11446443."
-            with st.container(key="target_status"):
-                if st.session_state.target_error:
-                    st.error(st.session_state.target_error)
-                else:
-                    st.caption("Example target · KIC 11446443")
-            if st.session_state.active_target is not None and st.button("Open simulated example"):
-                st.session_state.active_target = None
+    with st.container(border=True, key="target_panel"):
+        st.session_state.setdefault("active_target", None)
+        st.session_state.setdefault("target_error", "")
+        with st.form("target_form", border=False):
+            with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
+                entered = st.text_input(
+                    "Kepler Input Catalog ID", placeholder="e.g. 11446443",
+                    help="Enter a numeric KIC identifier, with optional KIC prefix.",
+                )
+                submitted = st.form_submit_button("Load observations", type="primary")
+                show_example = st.session_state.active_target is not None and st.form_submit_button(
+                    "Open simulated example"
+                )
+        if show_example:
+            st.session_state.active_target = None
+            st.session_state.target_error = ""
+            st.session_state.pop("bls_result", None)
+            st.rerun()
+        elif submitted:
+            match = re.fullmatch(r"(?:KIC\s*)?([0-9]{1,9})", entered.strip(), flags=re.IGNORECASE)
+            if match and int(match[1]) > 0:
+                st.session_state.active_target = int(match[1])
                 st.session_state.target_error = ""
                 st.session_state.pop("bls_result", None)
-                st.rerun()
-            active = st.session_state.active_target
-        with st.expander("How to read the results"):
-            st.caption("Look for a repeated dip near phase zero. The highlighted band marks the "
-                       "expected transit duration. A scientific confirmation requires independent "
-                       "evidence and expert vetting.")
+            else:
+                st.session_state.target_error = "Enter a valid KIC ID, such as 11446443."
+        if st.session_state.target_error:
+            st.error(st.session_state.target_error)
+        active = st.session_state.active_target
 
+    main, readout = st.columns([2.8, 1], gap="medium", vertical_alignment="top")
     with main:
+        signal_label = None
         if active is None:
             raw, ephemeris = simulated_transit()
             name, disposition = "Simulated transit", None
@@ -162,18 +163,19 @@ with st.container(horizontal=True, horizontal_alignment="center"), st.container(
                 signals = []
                 st.warning("The NASA catalog is temporarily unavailable. You can still run a blind search.")
             if signals:
-                selection = st.selectbox("Catalog signal", range(len(signals)), key=f"koi-{active}",
-                                         format_func=lambda i: f"{signals[i].name} · {signals[i].koi}"
-                                         if signals[i].name != signals[i].koi else signals[i].koi)
+                selection = 0
+                if len(signals) > 1:
+                    selection = st.selectbox("Catalog signal", range(len(signals)), key=f"koi-{active}",
+                                             format_func=lambda i: f"{signals[i].name} · {signals[i].koi}"
+                                             if signals[i].name != signals[i].koi else signals[i].koi)
                 signal = signals[selection]
                 ephemeris, disposition = signal.ephemeris, signal.disposition
+                signal_label = signal.name if signal.name == signal.koi else f"{signal.name} · {signal.koi}"
 
-        with st.container(border=True):
+        with st.container(border=True, key="observation_panel"):
             label = "Simulation · Example data" if active is None else "MAST · Kepler long cadence"
-            st.caption(label)
             st.markdown(f"### {name}")
-            if disposition:
-                st.caption(f"NASA Exoplanet Archive disposition · {disposition.title()}")
+            st.caption(f"{label} · {signal_label}" if signal_label else label)
             try:
                 curve = detrend(raw, ephemeris)
             except ValueError as error:
@@ -241,20 +243,31 @@ with st.container(horizontal=True, horizontal_alignment="center"), st.container(
             else:
                 fig = charts.timeline(curve.time, curve.flux)
                 st.caption("Run BLS to obtain a folding ephemeris. Showing detrended photometry.")
-            chart_slot.plotly_chart(fig, config=PLOT_CONFIG, width="stretch")
-            tiles = st.columns(3)
-            tiles[0].metric("Orbital period", f"{folded_ephemeris.period:.4f} d" if folded_ephemeris else "—")
-            tiles[1].metric("Transit duration",
-                            f"{folded_ephemeris.duration * 24:.2f} h" if folded_ephemeris else "—")
-            tiles[2].metric("Usable cadences", f"{len(curve.time):,}")
+            chart_slot.plotly_chart(fig, config=PLOT_CONFIG, theme=None, width="stretch")
+            if global_view is not None and selected_view in options[:2]:
+                st.caption("Dots show median flux per phase bin. The shaded band marks the expected transit.")
+
+    with readout:
+        with st.container(border=True, key="orbit_readout"):
+            st.markdown("### Orbital readout")
+            st.metric("Orbital period", f"{folded_ephemeris.period:.4f} d" if folded_ephemeris else "—")
+            st.metric("Transit duration",
+                      f"{folded_ephemeris.duration * 24:.2f} h" if folded_ephemeris else "—")
+            st.metric("Usable cadences", f"{len(curve.time):,}")
             if folded_ephemeris:
                 source = "Simulation" if active is None else ("NASA KOI catalog" if ephemeris else "BLS")
-                st.caption(f"Folding ephemeris · {source} · Mid-transit BKJD {folded_ephemeris.epoch:.5f}")
+                st.caption(f"Ephemeris from {source} · Mid-transit BKJD {folded_ephemeris.epoch:.5f}")
+            if disposition:
+                st.caption(f"NASA Exoplanet Archive disposition · {disposition.title()}")
 
-        if global_view is not None:
-            with st.container(border=True):
-                render_score(global_view, local_view, folded_ephemeris,
-                             real_catalog_target=active is not None and ephemeris is not None)
+        with st.expander("How to read the chart"):
+            st.caption("Look for a repeatable drop in flux near the center of the shaded window. "
+                       "Scientific confirmation requires independent evidence and expert vetting.")
+
+    if global_view is not None:
+        with st.container(border=True, key="assessment_panel"):
+            render_score(global_view, local_view, folded_ephemeris,
+                         real_catalog_target=active is not None and ephemeris is not None)
 
     with st.expander("Data sources and methodology"):
         st.markdown(
