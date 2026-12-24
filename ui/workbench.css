@@ -1,0 +1,70 @@
+:root {
+  --ts-bg: #0b1210;
+  --ts-panel: #111a18;
+  --ts-line: #2a3b33;
+  --ts-muted: #a0b4a8;
+  --ts-ink: #ecf9f0;
+  --ts-mint: #7cf4c7;
+  --ts-ease: cubic-bezier(.23, 1, .32, 1);
+}
+.stApp { color: var(--ts-ink); }
+[data-testid="stHeader"] { background: var(--ts-bg); }
+[data-testid="stMainBlockContainer"] { max-width: 1320px; padding-top: 2.4rem; }
+.ts-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 5px 0 15px; border-bottom: 1px solid var(--ts-line); font-size: .86rem; }
+.ts-brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; }
+.ts-mark { width: 19px; height: 19px; border: 1px solid var(--ts-mint); border-radius: 50%;
+  position: relative; display: inline-block; }
+.ts-mark::after { content: ""; width: 6px; height: 6px; position: absolute; right: -2px;
+  top: 1px; border-radius: 50%; background: var(--ts-mint); }
+.ts-nav-side { color: var(--ts-muted); }
+.ts-hero { position: relative; overflow: hidden; isolation: isolate; display: grid;
+  align-items: center; min-height: 242px; padding: clamp(24px, 4vw, 50px);
+  border: 1px solid #30483c; border-radius: 18px; background: #14221d; }
+.ts-hero-copy { position: relative; z-index: 1; max-width: 620px; }
+.ts-kicker { display: flex; align-items: center; gap: 9px; color: var(--ts-mint);
+  font: 650 .82rem/1.4 ui-monospace, Consolas, monospace; }
+.ts-kicker::before { content: ""; width: 15px; height: 1px; background: currentColor; }
+.ts-hero h1 { color: var(--ts-ink); font-size: clamp(2.25rem, 5.2vw, 4.45rem);
+  letter-spacing: -.055em; line-height: 1.01; margin: .65rem 0 .9rem; padding: 0;
+  text-wrap: balance; font-weight: 720; }
+.ts-hero p { margin: 0; color: #bed3c6; max-width: 465px; font-size: .98rem; line-height: 1.58; }
+.ts-orbit { position: absolute; right: 3.3%; top: 50%; width: min(42%, 465px);
+  aspect-ratio: 1.7; translate: 0 -50%; pointer-events: none;
+  background: radial-gradient(ellipse, #295140 0, transparent 69%); }
+.ts-orbit::before, .ts-orbit::after { content: ""; position: absolute; inset: 6% 1%;
+  border: 1px solid #648876; border-radius: 50%; transform: rotate(-16deg); }
+.ts-orbit::after { inset: 19% 14%; border-style: dashed; opacity: .63; }
+.ts-planet { position: absolute; inset: 23% 30%; aspect-ratio: 1; inset-inline: auto;
+  left: 43%; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #78c5a7, #3d7d66 26%, #162a23 63%, #0d1614 90%);
+  box-shadow: inset 1px 2px 5px #78c5a780; }
+.ts-orbit-dot { position: absolute; right: 17%; top: 15%; width: 11px; height: 11px;
+  border-radius: 50%; background: #b4ffe0; box-shadow: 0 0 0 5px #b4ffe030; }
+.ts-caption { color: var(--ts-muted); font-size: .86rem; line-height: 1.5; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-color: var(--ts-line); }
+[data-testid="stMetric"] { min-height: 68px; }
+[data-testid="stMetricValue"] { font: 650 1.4rem/1.25 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums; }
+[data-testid="stMetricLabel"] { color: var(--ts-muted); }
+[data-testid="stPlotlyChart"] { min-height: 360px; border-radius: 10px; overflow: hidden; }
+.stButton button, .stFormSubmitButton button { min-height: 44px; cursor: pointer;
+  transition: background-color 140ms var(--ts-ease), border-color 140ms var(--ts-ease),
+    color 140ms var(--ts-ease), transform 120ms var(--ts-ease); }
+.stButton button:active, .stFormSubmitButton button:active { transform: scale(.98); }
+.stButton button:focus-visible, .stFormSubmitButton button:focus-visible {
+  outline: 2px solid var(--ts-mint); outline-offset: 3px; }
+@media (max-width: 860px) {
+  .ts-orbit { right: -9%; opacity: .35; }
+  .ts-hero-copy { max-width: 510px; }
+}
+@media (max-width: 550px) {
+  [data-testid="stMainBlockContainer"] { padding: 2rem 1rem 1.5rem; }
+  .ts-hero { min-height: 224px; }
+  .ts-orbit { width: 205px; right: -67px; opacity: .26; }
+  .ts-nav-side { font-size: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stButton button, .stFormSubmitButton button { transition: none; }
+  .stButton button:active, .stFormSubmitButton button:active { transform: none; }
+}
