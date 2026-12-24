@@ -7,10 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TRANSITSCOPE_MODEL=/app/artifacts/checkpoint.pt
 
 WORKDIR /app
+RUN pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu
 COPY pyproject.toml ./
 COPY src/ src/
-RUN pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu \
-    && pip install .
+RUN pip install .
 
 RUN useradd --system --create-home --uid 10001 transitscope \
     && mkdir -p /app/data/mast /app/artifacts \
