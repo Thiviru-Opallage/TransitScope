@@ -25,7 +25,6 @@ LOG = logging.getLogger(__name__)
 
 st.set_page_config(page_title="TransitScope · Transit Explorer", layout="wide",
                    initial_sidebar_state="collapsed")
-st.html(f"<style>{(ROOT / 'ui/workbench.css').read_text(encoding='utf-8')}</style>")
 
 
 @st.cache_data(ttl=3600, max_entries=24, show_spinner=False)
@@ -88,8 +87,11 @@ def render_score(global_view, local_view, eph, real_catalog_target: bool):
                    "The reference is flat flux with the same observation gaps.")
 
 
-with st.container(key="workbench"):
-    st.html("""
+with st.container(horizontal=True, horizontal_alignment="center"), st.container(
+    key="workbench", width=1160
+):
+    style = (ROOT / "ui/workbench.css").read_text(encoding="utf-8")
+    st.html(f"<style>{style}</style>" + """
     <div class="ts-nav">
       <span class="ts-brand"><span class="ts-mark" aria-hidden="true"></span>TransitScope</span>
       <span class="ts-nav-side">Kepler photometry workbench</span>

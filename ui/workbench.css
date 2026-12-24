@@ -9,7 +9,6 @@
 }
 .stApp { color: var(--ts-ink); }
 [data-testid="stHeader"] { display: none; }
-.st-key-workbench { width: 100%; max-width: 1160px; margin-inline: auto; }
 .ts-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 5px 0 15px; border-bottom: 1px solid var(--ts-line); font-size: .86rem; }
 .ts-brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; }
